@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>NeuroScope · MRI inference</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18202d;
+      --muted: #778195;
+      --line: #e5e9f0;
+      --paper: #fff;
+      --wash: #f5f7fb;
+      --blue: #4169e1;
+      --blue-dark: #3156c5;
+      --mint: #dff5ee;
+      --shadow: 0 14px 42px #2336570b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--wash);
+      color: var(--ink);
+      font: 15px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    .shell { min-height: 100vh; display: grid; grid-template-columns: 270px 1fr; }
+    aside {
+      padding: 28px 20px;
+      background: #fff;
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 34px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 4px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 13px;
+      display: grid; place-items: center; color: white;
+      background: linear-gradient(145deg, #6688f2, #365acb);
+      box-shadow: 0 7px 16px #4169e133;
+    }
+    .brand-name { font-weight: 750; letter-spacing: -.03em; font-size: 17px; }
+    .brand-sub { color: var(--muted); font-size: 11px; margin-top: -2px; }
+    .side-label { margin: 0 0 12px 5px; color: #929bad; font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .model-option {
+      display: block; margin-bottom: 10px; padding: 15px 13px;
+      border: 1px solid var(--line); border-radius: 13px; cursor: pointer;
+      transition: border-color .16s, background .16s, box-shadow .16s;
+    }
+    .model-option:hover { border-color: #b8c7f5; }
+    .model-option.selected { border-color: #91a8f4; background: #f5f7ff; box-shadow: 0 0 0 3px #4169e10d; }
+    .model-option input { position: absolute; opacity: 0; pointer-events: none; }
+    .model-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .model-title { font-weight: 700; font-size: 13px; }
+    .radio-dot { width: 16px; height: 16px; border: 1.5px solid #c7ceda; border-radius: 50%; display: grid; place-items: center; }
+    .selected .radio-dot { border-color: var(--blue); }
+    .selected .radio-dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+    .model-detail { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .status-line { display: flex; align-items: center; gap: 7px; margin-top: 13px; font-size: 11px; color: var(--muted); }
+    .status-dot { width: 7px; height: 7px; background: #c5cbd5; border-radius: 50%; }
+    .status-dot.ready { background: #27ae7c; box-shadow: 0 0 0 3px #27ae7c1a; }
+    .status-dot.unavailable { background: #df9a36; }
+    .side-foot { margin-top: auto; padding: 14px; border-radius: 12px; background: #f6f8fb; color: var(--muted); font-size: 11px; }
+    .side-foot strong { display: block; color: #556075; margin-bottom: 4px; font-size: 11px; }
+    main { width: min(100%, 1080px); margin: 0 auto; padding: 46px clamp(22px, 5vw, 72px) 38px; }
+    .topline { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 35px; }
+    .eyebrow { color: var(--blue); text-transform: uppercase; font-size: 10px; font-weight: 800; letter-spacing: .13em; }
+    h1 { margin: 6px 0 7px; font-size: clamp(26px, 3vw, 36px); line-height: 1.15; letter-spacing: -.045em; }
+    .intro { margin: 0; color: var(--muted); max-width: 540px; }
+    .api-badge { flex: 0 0 auto; padding: 8px 11px; border: 1px solid var(--line); border-radius: 20px; color: #667187; background: #fff; font-size: 11px; }
+    .api-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #27ae7c; }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 17px; box-shadow: var(--shadow); }
+    .upload-panel { padding: clamp(18px, 3vw, 29px); }
+    .section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 21px; }
+    .step { width: 27px; height: 27px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; color: var(--blue); background: #edf1ff; font-size: 12px; font-weight: 800; }
+    h2 { margin: 0; font-size: 16px; letter-spacing: -.02em; }
+    .section-copy { margin: 3px 0 0; color: var(--muted); font-size: 12px; }
+    .dropzone {
+      min-height: 220px; padding: 26px; border: 1.5px dashed #cbd3e1; border-radius: 13px;
+      background: #fbfcfe; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; cursor: pointer; transition: .16s ease;
+    }
+    .dropzone:hover, .dropzone.dragging { border-color: var(--blue); background: #f5f7ff; }
+    .upload-icon { width: 47px; height: 47px; display: grid; place-items: center; margin-bottom: 12px; border-radius: 15px; color: var(--blue); background: #edf1ff; }
+    .drop-title { font-weight: 700; font-size: 14px; }
+    .drop-copy { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .browse { display: inline-block; margin-top: 14px; padding: 8px 14px; border: 1px solid #d9e0ed; border-radius: 8px; background: #fff; color: #39445a; font-weight: 650; font-size: 12px; }
+    .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .file-info { display: none; width: min(100%, 460px); align-items: center; gap: 11px; margin-top: 15px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: white; text-align: left; }
+    .file-info.visible { display: flex; }
+    .file-chip { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 9px; background: var(--mint); color: #238264; font-size: 10px; font-weight: 800; }
+    .file-name { overflow: hidden; color: #39445a; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .file-size { color: var(--muted); font-size: 10px; }
+    .remove-file { margin-left: auto; border: 0; padding: 5px; color: #8791a3; background: transparent; cursor: pointer; font-size: 18px; }
+    .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 20px; }
+    .format-note { color: var(--muted); font-size: 11px; }
+    .upload-options { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+    .gradcam-toggle { display: inline-flex; align-items: center; gap: 7px; color: #536078; font-size: 11px; cursor: pointer; }
+    .gradcam-toggle input { accent-color: var(--blue); }
+    .submit {
+      min-width: 150px; display: inline-flex; justify-content: center; align-items: center; gap: 9px;
+      padding: 11px 16px; border: 0; border-radius: 9px; color: #fff; background: var(--blue);
+      box-shadow: 0 5px 12px #4169e12e; font-weight: 700; font-size: 12px; cursor: pointer; transition: .16s;
+    }
+    .submit:hover:not(:disabled) { background: var(--blue-dark); transform: translateY(-1px); }
+    .submit:disabled { opacity: .46; cursor: not-allowed; box-shadow: none; }
+    .spinner { display: none; width: 14px; height: 14px; border: 2px solid #ffffff66; border-top-color: white; border-radius: 50%; animation: spin .75s linear infinite; }
+    .submit.loading .spinner { display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .message { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 9px; font-size: 12px; }
+    .message.visible { display: block; }
+    .message.error { color: #9d3737; background: #fff0f0; }
+    .message.info { color: #4c5f91; background: #f0f4ff; }
+    .result-panel { display: none; margin-top: 20px; padding: clamp(18px, 3vw, 26px); }
+    .result-panel.visible { display: block; }
+    .result-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+    .result-tag { padding: 5px 9px; border-radius: 20px; background: #eef2ff; color: #536cc0; font-size: 10px; font-weight: 750; }
+    .result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .metric { padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: #fcfdff; }
+    .metric-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .metric-value { margin-top: 5px; font-size: 22px; font-weight: 750; letter-spacing: -.04em; }
+    .metric-value.treatment { color: #a36b16; }
+    .metric-value.control { color: #287b69; }
+    .probability-track { height: 6px; margin-top: 9px; overflow: hidden; border-radius: 6px; background: #e9edf4; }
+    .probability-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #7691ee, #4169e1); transition: width .3s; }
+    .slices { margin-top: 18px; }
+    .slice-row { display: grid; grid-template-columns: 1fr 1.2fr auto; align-items: center; gap: 12px; margin-top: 9px; color: #58647a; font-size: 11px; }
+    .slice-track { height: 5px; overflow: hidden; border-radius: 5px; background: #e9edf4; }
+    .slice-fill { height: 100%; border-radius: inherit; background: #7290eb; }
+    .slice-prob { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+    .gradcam-section { margin-top: 20px; }
+    .gradcam-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .gradcam-card { overflow: hidden; border: 1px solid var(--line); border-radius: 11px; background: #fbfcff; }
+    .gradcam-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #111827; }
+    .gradcam-caption { padding: 8px 10px; color: #58647a; font-size: 10px; }
+    .disclaimer { margin: 21px 2px 0; color: #929bad; font-size: 10px; }
+    @media (max-width: 760px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { padding: 16px 20px; border-right: 0; border-bottom: 1px solid var(--line); gap: 16px; }
+      .brand { padding: 0; }
+      .model-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .side-label { grid-column: 1 / -1; margin: 0 0 2px; }
+      .model-option { margin: 0; padding: 12px 10px; }
+      .model-detail { font-size: 10px; }
+      .status-line { margin-top: 8px; }
+      .side-foot { display: none; }
+      main { padding-top: 30px; }
+    }
+    @media (max-width: 480px) {
+      .topline { align-items: flex-start; flex-direction: column; margin-bottom: 23px; }
+      .api-badge { display: none; }
+      .model-picker { grid-template-columns: 1fr; }
+      .dropzone { min-height: 190px; padding: 18px; }
+      .form-actions { align-items: stretch; flex-direction: column; }
+      .upload-options { align-items: flex-start; }
+      .submit { width: 100%; }
+      .result-grid { grid-template-columns: 1fr; }
+      .gradcam-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside aria-label="Inference options">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3.5c-2.2-1.8-5.6-.5-5.6 2.4-2.7.4-3.8 3.5-2 5.4-1.4 2.5.3 5.3 3.1 5.2.7 3 4.2 3.7 5.5 1.3V5.1c-.2-.7-.5-1.2-1-1.6Z" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.5c2.2-1.8 5.6-.5 5.6 2.4 2.7.4 3.8 3.5 2 5.4 1.4 2.5-.3 5.3-3.1 5.2-.7 3-4.2 3.7-5.5 1.3M8 7.5c1.7 0 2.7 1.2 2.7 2.7M5 11.3c1.6-.2 2.7.5 3.1 1.8m7.9-5.6c-1.7 0-2.7 1.2-2.7 2.7m5.7 1.1c-1.6-.2-2.7.5-3.1 1.8M12 5.2v12.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <div><div class="brand-name">NeuroScope</div><div class="brand-sub">MRI inference workspace</div></div>
+      </div>
+
+      <section class="model-picker" aria-labelledby="model-label">
+        <h2 class="side-label" id="model-label">Select a model</h2>
+        <label class="model-option selected" data-model-card="efficientnet">
+          <input type="radio" name="model" value="efficientnet" checked>
+          <span class="model-title-row"><span class="model-title">EfficientNetB5</span><span class="radio-dot" aria-hidden="true"></span></span>
+          <span class="model-detail">Keras · central slice classifier</span>
+          <span class="status-line"><span class="status-dot" data-status="efficientnet"></span><span data-status-text="efficientnet">Checking availability…</span></span>
+        </label>
+        <label class="model-option" data-model-card="dinov3">
+          <input type="radio" name="model" value="dinov3">
+          <span class="model-title-row"><span class="model-title">DINOv3 ViT-B/16</span><span class="radio-dot" aria-hidden="true"></span></span>
+          <span class="model-detail">PyTorch · vision transformer</span>
+          <span class="status-line"><span class="status-dot" data-status="dinov3"></span><span data-status-text="dinov3">Checking availability…</span></span>
+        </label>
+      </section>
+
+      <div class="side-foot"><strong>Research prototype</strong>Predictions are for research use and are not a medical diagnosis.</div>
+    </aside>
+
+    <main>
+      <div class="topline">
+        <div>
+          <div class="eyebrow">Brain MRI · Binary classification</div>
+          <h1>Run an inference</h1>
+          <p class="intro">Upload a NIfTI brain scan and choose a model to estimate the Control or Treatment class.</p>
+        </div>
+        <div class="api-badge">Inference API</div>
+      </div>
+
+      <section class="panel upload-panel" aria-labelledby="upload-heading">
+        <div class="section-heading">
+          <span class="step">01</span>
+          <div><h2 id="upload-heading">Add a brain scan</h2><p class="section-copy">Choose a NIfTI volume to send to the selected model.</p></div>
+        </div>
+        <input class="file-input" id="file-input" type="file" accept=".nii,.nii.gz,application/gzip,application/octet-stream">
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop a NIfTI scan">
+          <div class="upload-icon" aria-hidden="true">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+          <div class="drop-title">Drop your scan here</div>
+          <div class="drop-copy">NIfTI volume · .nii or .nii.gz</div>
+          <span class="browse">Browse files</span>
+          <div class="file-info" id="file-info">
+            <span class="file-chip">NII</span>
+            <span style="min-width:0"><span class="file-name" id="file-name"></span><span class="file-size" id="file-size"></span></span>
+            <button class="remove-file" id="remove-file" type="button" aria-label="Remove selected file">×</button>
+          </div>
+        </div>
+        <div class="form-actions">
+          <div class="upload-options">
+            <span class="format-note">Maximum upload size: 512 MB</span>
+            <label class="gradcam-toggle"><input id="include-gradcam" type="checkbox" checked> Generate Grad-CAM overlays</label>
+          </div>
+          <button class="submit" id="submit" type="button" disabled><span class="spinner" aria-hidden="true"></span><span id="submit-label">Select a scan</span><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="message" id="message" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel result-panel" id="result" aria-labelledby="result-heading" aria-live="polite">
+        <div class="result-head"><div class="section-heading" style="margin:0"><span class="step">02</span><div><h2 id="result-heading">Inference result</h2><p class="section-copy" id="result-model"></p></div></div><span class="result-tag" id="threshold-tag">Threshold 0.50</span></div>
+        <div class="result-grid">
+          <div class="metric"><div class="metric-label">Predicted class</div><div class="metric-value" id="predicted-class">—</div></div>
+          <div class="metric"><div class="metric-label">Treatment probability</div><div class="metric-value" id="treatment-probability">—</div><div class="probability-track"><div class="probability-fill" id="probability-fill"></div></div></div>
+        </div>
+        <div class="metric" style="margin-top:12px"><div class="metric-label">Control probability</div><div class="metric-value" id="control-probability">—</div></div>
+        <div class="slices" id="slice-results" hidden><div class="metric-label">Central slice probabilities</div><div id="slice-list"></div></div>
+        <div class="gradcam-section" id="gradcam-results" hidden>
+          <div class="metric-label">Grad-CAM attention overlays</div>
+          <div class="section-copy">Highlighted regions contributed most to the selected class score.</div>
+          <div class="gradcam-grid" id="gradcam-list"></div>
+        </div>
+      </section>
+      <p class="disclaimer">This research prototype is not clinically validated. Do not use predictions as a standalone diagnosis or to make treatment decisions.</p>
+    </main>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('file-input');
+    const dropzone = document.getElementById('dropzone');
+    const fileInfo = document.getElementById('file-info');
+    const submitButton = document.getElementById('submit');
+    const submitLabel = document.getElementById('submit-label');
+    const message = document.getElementById('message');
+    const resultPanel = document.getElementById('result');
+    let selectedFile = null;
+    let availableModels = { efficientnet: false, dinov3: false };
+
+    function activeModel() {
+      return document.querySelector('input[name="model"]:checked').value;
+    }
+    function formatBytes(bytes) {
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+    function validNifti(file) {
+      const name = file.name.toLowerCase();
+      return name.endsWith('.nii') || name.endsWith('.nii.gz');
+    }
+    function showMessage(text, kind = 'error') {
+      message.textContent = text;
+      message.className = `message visible ${kind}`;
+    }
+    function clearMessage() {
+      message.textContent = '';
+      message.className = 'message';
+    }
+    function updateSubmit() {
+      const model = activeModel();
+      const enabled = Boolean(selectedFile && availableModels[model]);
+      submitButton.disabled = !enabled;
+      submitLabel.textContent = !selectedFile ? 'Select a scan' : !availableModels[model] ? 'Model unavailable' : 'Run inference';
+    }
+    function setFile(file) {
+      clearMessage();
+      if (!file) return;
+      if (!validNifti(file)) {
+        selectedFile = null;
+        fileInfo.classList.remove('visible');
+        updateSubmit();
+        showMessage('Please choose a .nii or .nii.gz file.');
+        return;
+      }
+      if (file.size > 512 * 1024 * 1024) {
+        selectedFile = null;
+        fileInfo.classList.remove('visible');
+        updateSubmit();
+        showMessage('This file exceeds the 512 MB upload limit.');
+        return;
+      }
+      selectedFile = file;
+      document.getElementById('file-name').textContent = file.name;
+      document.getElementById('file-size').textContent = ` · ${formatBytes(file.size)}`;
+      fileInfo.classList.add('visible');
+      updateSubmit();
+    }
+    function setModelAvailability(model, loaded) {
+      availableModels[model] = loaded;
+      document.querySelector(`[data-status="${model}"]`).classList.toggle('ready', loaded);
+      document.querySelector(`[data-status="${model}"]`).classList.toggle('unavailable', !loaded);
+      document.querySelector(`[data-status-text="${model}"]`).textContent = loaded ? 'Ready' : 'Unavailable';
+      updateSubmit();
+    }
+
+    fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+    dropzone.addEventListener('click', (event) => {
+      if (!event.target.closest('#remove-file')) fileInput.click();
+    });
+    dropzone.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); fileInput.click(); }
+    });
+    document.getElementById('remove-file').addEventListener('click', (event) => {
+      event.stopPropagation(); selectedFile = null; fileInput.value = ''; fileInfo.classList.remove('visible'); clearMessage(); updateSubmit();
+    });
+    for (const eventName of ['dragenter', 'dragover']) {
+      dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.add('dragging'); });
+    }
+    for (const eventName of ['dragleave', 'drop']) {
+      dropzone.addEventListener(eventName, (event) => { event.preventDefault(); dropzone.classList.remove('dragging'); });
+    }
+    dropzone.addEventListener('drop', (event) => setFile(event.dataTransfer.files[0]));
+    document.querySelectorAll('input[name="model"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('[data-model-card]').forEach((card) => card.classList.toggle('selected', card.dataset.modelCard === activeModel()));
+        clearMessage(); updateSubmit();
+      });
+    });
+
+    async function checkHealth() {
+      try {
+        const response = await fetch('/health');
+        if (!response.ok) throw new Error('Health check failed');
+        const health = await response.json();
+        setModelAvailability('efficientnet', Boolean(health.models?.efficientnet_b5?.loaded));
+        setModelAvailability('dinov3', Boolean(health.models?.dinov3_vit_b16?.loaded));
+      } catch (_) {
+        setModelAvailability('efficientnet', false);
+        setModelAvailability('dinov3', false);
+        showMessage('Could not connect to the inference API. Refresh this page when the server is available.');
+      }
+    }
+
+    function renderResult(data, model) {
+      const treatment = model === 'dinov3' ? data.patient_probability : data.treatment_probability;
+      const control = data.control_probability;
+      const prediction = model === 'dinov3' ? data.patient_prediction : data.predicted_class;
+      const percent = (value) => `${(Number(value) * 100).toFixed(1)}%`;
+      document.getElementById('result-model').textContent = `${model === 'dinov3' ? 'DINOv3 ViT-B/16' : 'EfficientNetB5'} · ${selectedFile.name}`;
+      document.getElementById('predicted-class').textContent = prediction;
+      document.getElementById('predicted-class').className = `metric-value ${prediction === 'Treatment' ? 'treatment' : 'control'}`;
+      document.getElementById('treatment-probability').textContent = percent(treatment);
+      document.getElementById('control-probability').textContent = percent(control);
+      document.getElementById('probability-fill').style.width = `${Math.max(0, Math.min(1, Number(treatment))) * 100}%`;
+      document.getElementById('threshold-tag').textContent = `Threshold ${Number(data.threshold).toFixed(2)}`;
+      const sliceResults = model === 'dinov3' ? data.slice_results : data.slice_probabilities.map((probability, index) => ({ slice_index: index + 1, probability }));
+      const sliceSection = document.getElementById('slice-results');
+      const sliceList = document.getElementById('slice-list');
+      sliceList.replaceChildren();
+      sliceSection.hidden = !sliceResults?.length;
+      for (const item of sliceResults || []) {
+        const row = document.createElement('div');
+        row.className = 'slice-row';
+        const label = document.createElement('span');
+        label.textContent = `Slice ${item.slice_index}`;
+        const track = document.createElement('span');
+        track.className = 'slice-track';
+        const fill = document.createElement('span');
+        fill.className = 'slice-fill';
+        fill.style.width = `${Math.max(0, Math.min(1, Number(item.probability))) * 100}%`;
+        track.append(fill);
+        const value = document.createElement('span');
+        value.className = 'slice-prob';
+        value.textContent = percent(item.probability);
+        row.append(label, track, value);
+        sliceList.append(row);
+      }
+      const gradcamSection = document.getElementById('gradcam-results');
+      const gradcamList = document.getElementById('gradcam-list');
+      gradcamList.replaceChildren();
+      const overlays = data.gradcam_overlays || [];
+      gradcamSection.hidden = overlays.length === 0;
+      for (const overlay of overlays) {
+        const card = document.createElement('div');
+        card.className = 'gradcam-card';
+        const image = document.createElement('img');
+        image.src = overlay.image_data;
+        image.alt = `Grad-CAM overlay for axial slice ${overlay.slice_index}`;
+        const caption = document.createElement('div');
+        caption.className = 'gradcam-caption';
+        caption.textContent = `Axial slice ${overlay.slice_index}`;
+        card.append(image, caption);
+        gradcamList.append(card);
+      }
+      resultPanel.classList.add('visible');
+      resultPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    submitButton.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      clearMessage();
+      resultPanel.classList.remove('visible');
+      const model = activeModel();
+      const endpoint = model === 'dinov3' ? '/predict/dinov3' : '/predict';
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('include_gradcam', document.getElementById('include-gradcam').checked ? 'true' : 'false');
+      submitButton.disabled = true;
+      submitButton.classList.add('loading');
+      submitLabel.textContent = 'Running inference';
+      try {
+        const response = await fetch(endpoint, { method: 'POST', body: form });
+        const data = await response.json();
+        if (!response.ok) {
+          const detail = typeof data.detail === 'string' ? data.detail : 'Inference request failed.';
+          throw new Error(detail);
+        }
+        renderResult(data, model);
+      } catch (error) {
+        showMessage(error.message || 'Unable to run inference. Check the server and try again.');
+      } finally {
+        submitButton.classList.remove('loading');
+        updateSubmit();
+      }
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>
